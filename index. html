@@ -1,0 +1,133 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050b16;color:#eaf7ff;font-family:Arial,sans-serif;text-align:center}
+header{padding:25px 12px;color:#55dfff;letter-spacing:5px;font-size:27px}
+.circle{width:180px;height:180px;border:3px solid #28cfff;border-radius:50%;margin:35px auto;display:grid;place-items:center;box-shadow:0 0 30px #087da9,inset 0 0 25px #087da9}
+.circle span{font-size:48px;color:#6ceaff}
+#status{color:#83dfff;min-height:28px}
+button{background:#073c59;color:white;border:1px solid #27cfff;border-radius:12px;padding:14px 20px;margin:7px;font-size:16px}
+button:active{background:#087da9}
+input{width:68%;padding:14px;border-radius:10px;border:1px solid #27cfff;background:#101c2c;color:white;font-size:16px}
+#chat{margin:20px auto;padding:12px;width:90%;max-width:550px;min-height:120px;max-height:260px;overflow:auto;text-align:left;border:1px solid #174c68;border-radius:12px}
+.message{padding:9px;margin:7px 0;background:#10283a;border-radius:8px}
+.small{color:#86aabb;font-size:13px;padding:15px}
+</style>
+</head>
+<body>
+<header>J.A.R.V.I.S.</header>
+<div class="circle"><span>J</span></div>
+<div id="status">Systems standing by.</div>
+<button onclick="startListening()">🎙 Activate microphone</button>
+<button onclick="stopListening()">Stop listening</button>
+<button onclick="speak('At your service, sir.')">Test voice</button>
+<div id="chat">
+<div class="message">JARVIS: Good day, sir. Say "Jarvis" to get my attention.</div>
+</div>
+<div>
+<input id="command" placeholder="Type a command...">
+<button onclick="sendTyped()">Send</button>
+</div>
+<p class="small">Voice recognition works while this page is open. Microphone permission is required. This is a local demo, not a fully connected AI.</p>
+<script>
+const statusBox=document.getElementById("status");
+const chat=document.getElementById("chat");
+let recognition=null;
+let listening=false;
+let awake=false;
+let lastCommand="";
+
+function addMessage(who,text){
+ const div=document.createElement("div");
+ div.className="message";
+ div.textContent=who+": "+text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+function speak(text){
+ addMessage("JARVIS",text);
+ if("speechSynthesis" in window){
+  speechSynthesis.cancel();
+  const msg=new SpeechSynthesisUtterance(text);
+  msg.rate=1;
+  msg.pitch=0.9;
+  speechSynthesis.speak(msg);
+ }
+}
+function answer(text){
+ const q=text.toLowerCase().trim();
+ addMessage("YOU",text);
+ if(q.includes("hello")||q.includes("hi")) speak("Hello, sir. How may I assist you?");
+ else if(q.includes("time")) speak("The time is "+new Date().toLocaleTimeString());
+ else if(q.includes("date")) speak("Today is "+new Date().toLocaleDateString());
+ else if(q.includes("who are you")) speak("I am JARVIS, your personal assistant.");
+ else if(q.includes("how are you")) speak("All systems are operational, sir.");
+ else if(q.includes("joke")) speak("Why did the computer go to the doctor? It had a virus.");
+ else if(q.includes("stop")) {stopListening();speak("Microphone stopped, sir.");}
+ else if(q.includes("help")) speak("You can ask me for the time, date, a joke, or say hello.");
+ else speak("I heard you, sir. This demo is not connected to an online AI yet.");
+}
+function sendTyped(){
+ const box=document.getElementById("command");
+ if(box.value.trim()){answer(box.value);box.value="";}
+}
+function startListening(){
+ const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+  statusBox.textContent="Speech recognition is not supported in this browser.";
+  speak("Sorry sir. This browser does not support voice recognition.");
+  return;
+ }
+ if(listening)return;
+ recognition=new SpeechRecognition();
+ recognition.continuous=true;
+ recognition.interimResults=false;
+ recognition.lang="en-US";
+ recognition.onstart=()=>{listening=true;statusBox.textContent='Listening for "Jarvis"...';};
+ recognition.onresult=(event)=>{
+  const text=event.results[event.results.length-1][0].transcript.trim();
+  if(!awake){
+   if(text.toLowerCase().includes("jarvis")){
+    awake=true;
+    speak("Yes, sir?");
+    statusBox.textContent="JARVIS is ready. Speak your command.";
+   }
+  }else{
+   awake=false;
+   answer(text);
+   statusBox.textContent='Listening for "Jarvis"...';
+  }
+ };
+ recognition.onerror=(event)=>{statusBox.textContent="Microphone issue: "+event.error;};
+ recognition.onend=()=>{
+  listening=false;
+  if(recognition && statusBox.textContent!=="Microphone stopped."){
+   setTimeout(()=>{if(!listening)startListening();},800);
+  }
+ };
+ try{recognition.start();}
+ catch(e){statusBox.textContent="Could not start microphone. Try again.";}
+}
+function stopListening(){
+ if(recognition){
+  const old=recognition;
+  recognition=null;
+  old.onend=null;
+  old.stop();
+ }
+ listening=false;
+ awake=false;
+ statusBox.textContent="Microphone stopped.";
+}
+document.getElementById("command").addEventListener("keydown",e=>{
+ if(e.key==="Enter")sendTyped();
+});
+</script>
+</body>
+</html>
